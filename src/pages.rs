@@ -1265,92 +1265,50 @@ impl App {
         }
     }
 
-    /// Prayer-time toast as a short motion graphic: shockwave + light sweep intro, popping crescent with
-    /// rotating rays, staggered text slide-in, rising stars, glowing countdown line, soft fade-out.
-    /// Everything is drawn inside the notch's own shape (the caller clips to it).
+    /// Prayer-time toast: calm and refined. A glass badge with a slow countdown ring, soft warm ambient
+    /// light, text that eases in, and one subtle light sweep. Drawn inside the notch's own shape.
     fn draw_prayer_toast(&self, t: &Toast, l: f32, yo: f32, w: f32, h: f32) {
         let g = &self.gfx;
         let tm = self.start.elapsed().as_secs_f32();
         let total = if t.title.contains("in 10") { 8.0 } else { 10.0 };
         let left = t.until.saturating_duration_since(Instant::now()).as_secs_f32();
-        let e = (total - left).max(0.0); // seconds since the toast appeared
-        let ease_out = |x: f32| { let x = x.clamp(0.0, 1.0); 1.0 - (1.0 - x).powi(3) };
-        let back = |x: f32| { let x = x.clamp(0.0, 1.0) - 1.0; 1.0 + 2.70158 * x.powi(3) + 1.70158 * x.powi(2) };
+        let e = (total - left).max(0.0);
+        let ease = |x: f32| { let x = x.clamp(0.0, 1.0); 1.0 - (1.0 - x).powi(4) };
         let fade_out = (left / 0.5).clamp(0.0, 1.0);
-        let teal = Color::rgb(32, 201, 166);
         let gold = t.color;
-        let cx = l + 50.0;
-        let cy = yo + h / 2.0 - 4.0;
+        let cx = l + 46.0;
+        let cy = yo + h / 2.0;
 
-        // background aurora, breathing
-        let br = 0.5 + 0.5 * (tm * 1.6).sin();
-        g.glow(cx, cy, 80.0 + br * 14.0, teal.a((0.20 + 0.12 * br) * ease_out(e / 0.5) * fade_out));
-        g.glow(l + w - 30.0 + (tm * 0.7).sin() * 16.0, yo + h * 0.9, 120.0, gold.a(0.14 * ease_out(e / 0.8) * fade_out));
+        // ambient: one warm pool of light behind the badge, breathing very slowly
+        let br = 0.5 + 0.5 * (tm * 0.9).sin();
+        g.glow(cx, cy, 70.0 + br * 8.0, gold.a((0.10 + 0.05 * br) * ease(e / 0.9) * fade_out));
 
-        // rising stars
-        for k in 0..12 {
-            let kf = k as f32;
-            let sp = 0.10 + (kf * 0.37).fract() * 0.10;
-            let ph = (tm * sp + kf * 0.173).fract();
-            let x = l + 90.0 + (kf * 0.618).fract() * (w - 130.0) + (tm * 0.8 + kf).sin() * 4.0;
-            let y = yo + h - 10.0 - ph * (h - 18.0);
-            let env = (ph * std::f32::consts::PI).sin();
-            g.fill_circle(x, y, 0.9 + (kf * 0.31).fract() * 0.9, WHITE.a(0.55 * env * fade_out * ease_out(e / 0.6)));
-        }
-
-        // intro shockwaves
-        for k in 0..2 {
-            let x = (e - 0.05 - k as f32 * 0.18) / 0.9;
-            if x > 0.0 && x < 1.0 {
-                g.stroke_circle(cx, cy, 14.0 + ease_out(x) * (w * 0.55), 2.0 * (1.0 - x) + 0.4, teal.mix(WHITE, 0.3).a((1.0 - x) * 0.7));
-            }
-        }
-
-        // rotating rays + orbit ring around the crescent
-        let pop = back(e / 0.55);
-        let ia = ease_out(e / 0.3) * fade_out;
-        for k in 0..12 {
-            let ang = tm * 0.9 + k as f32 * std::f32::consts::TAU / 12.0;
-            let (r0, r1) = (26.0 * pop, (30.0 + if k % 2 == 0 { 8.0 } else { 4.0 }) * pop);
-            g.line(cx + ang.cos() * r0, cy + ang.sin() * r0, cx + ang.cos() * r1, cy + ang.sin() * r1, 1.4, gold.a(0.75 * ia));
-        }
-        g.stroke_circle(cx, cy, 23.0 * pop, 1.2, teal.a(0.5 * ia));
-        let oa = tm * 2.2;
-        g.fill_circle(cx + oa.cos() * 23.0 * pop, cy + oa.sin() * 23.0 * pop, 2.2, WHITE.a(0.9 * ia));
-        g.fill_circle(cx, cy, 20.0 * pop, Color::rgb(12, 38, 36).a(ia));
-        g.glow(cx, cy, 26.0 * pop, gold.a((0.32 + 0.12 * (tm * 3.0).sin()) * ia));
-        g.scale_about(cx, cy, pop.max(0.01));
-        g.icon(t.icon, cx, cy, 22.0, WHITE.a(ia));
-        g.reset_transform();
-
-        // staggered text slide-in
-        let tx = l + 96.0;
-        let tw_ = w - 96.0 - 26.0;
-        let t1 = ease_out((e - 0.20) / 0.5);
-        let t2 = ease_out((e - 0.38) / 0.5);
-        let title = g.fit(&t.title, 18.0, 800, tw_);
-        self.t(&title, tx - (1.0 - t1) * 34.0, cy - 9.0, tw_ + 40.0, 18.0, 800, WHITE.a(t1 * fade_out), Align::Left);
-        let body = g.fit(&t.body, 11.5, 500, tw_);
-        self.t(&body, tx - (1.0 - t2) * 34.0, cy + 12.0, tw_ + 40.0, 11.5, 500, teal.mix(WHITE, 0.45).a(t2 * fade_out), Align::Left);
-
-        // light sweep
-        let sx = (e - 0.1) / 0.8;
-        if sx > 0.0 && sx < 1.0 {
-            let x = l - 60.0 + (w + 120.0) * ease_out(sx);
-            g.fill_round_hgrad(x - 40.0, yo, 40.0, h, 0.0, WHITE.a(0.0), WHITE.a(0.20));
-            g.fill_round_hgrad(x, yo, 40.0, h, 0.0, WHITE.a(0.20), WHITE.a(0.0));
-        }
-
-        // countdown line with a glowing head
+        // badge: dark glass disc, hairline rim, countdown ring
+        let ia = ease(e / 0.45) * fade_out;
+        let r = 19.0 * (0.88 + 0.12 * ease(e / 0.6));
+        g.fill_circle(cx, cy, r, WHITE.a(0.07 * ia));
+        g.stroke_circle(cx, cy, r + 4.0, 1.4, WHITE.a(0.10 * ia));
         let f = (left / total).clamp(0.0, 1.0);
-        let (bx, by, bw) = (l + 34.0, yo + h - 13.0, w - 68.0);
-        let grow = ease_out((e - 0.3) / 0.5);
-        g.fill_round(bx, by, bw * grow, 3.0, 1.5, WHITE.a(0.10 * fade_out));
-        let fw = (bw * f * grow).max(0.0);
-        if fw > 3.0 {
-            g.fill_round_hgrad(bx, by, fw, 3.0, 1.5, teal, gold);
-            g.glow(bx + fw, by + 1.5, 9.0, gold.a(0.8 * fade_out));
-            g.fill_circle(bx + fw, by + 1.5, 2.2, WHITE.a(fade_out));
+        g.arc(cx, cy, r + 4.0, f, 1.4, gold.a(0.9 * ia));
+        g.icon(t.icon, cx, cy, 18.0, gold.mix(WHITE, 0.35).a(ia));
+
+        // text: small label, large title, quiet body; each eases in with a short rise
+        let tx = l + 84.0;
+        let tw_ = w - 84.0 - 28.0;
+        let t1 = ease((e - 0.15) / 0.6);
+        let t2 = ease((e - 0.30) / 0.6);
+        let rise = |k: f32| (1.0 - k) * 6.0;
+        let title = g.fit(&t.title, 17.0, 700, tw_);
+        self.t(&title, tx, cy - 10.0 + rise(t1), tw_, 17.0, 700, WHITE.a(t1 * fade_out), Align::Left);
+        let body = g.fit(&t.body, 11.5, 500, tw_);
+        self.t(&body, tx, cy + 11.0 + rise(t2), tw_, 11.5, 500, WHITE.a(0.52 * t2 * fade_out), Align::Left);
+
+        // a single slow light sweep, very faint
+        let sx = (e - 0.2) / 1.4;
+        if sx > 0.0 && sx < 1.0 {
+            let x = l - 80.0 + (w + 160.0) * ease(sx);
+            g.fill_round_hgrad(x - 60.0, yo, 60.0, h, 0.0, WHITE.a(0.0), WHITE.a(0.07 * fade_out));
+            g.fill_round_hgrad(x, yo, 60.0, h, 0.0, WHITE.a(0.07 * fade_out), WHITE.a(0.0));
         }
         self.dirty.set(true);
     }
