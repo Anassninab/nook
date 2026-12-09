@@ -904,7 +904,7 @@ impl Gfx {
     pub fn draw_bitmap(&self, b: &ID2D1Bitmap1, x: f32, y: f32, w: f32, h: f32, opacity: f32) {
         unsafe {
             let dest = D2D_RECT_F { left: x, top: y, right: x + w, bottom: y + h };
-            self.dc.DrawBitmap(b, Some(&dest), opacity, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None);
+            self.dc.DrawBitmap(b, Some(&dest), opacity, D2D1_INTERPOLATION_MODE_LINEAR, None, None);
         }
     }
     /// Draw a bitmap cropped to a square ("cover") into a rounded rect.
@@ -920,7 +920,7 @@ impl Gfx {
             };
             self.push_round_clip(x, y, s, s, r);
             let dest = D2D_RECT_F { left: x, top: y, right: x + s, bottom: y + s };
-            self.dc.DrawBitmap(b, Some(&dest), opacity, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, Some(&src), None);
+            self.dc.DrawBitmap(b, Some(&dest), opacity, D2D1_INTERPOLATION_MODE_LINEAR, Some(&src), None);
             self.pop_layer();
         }
     }

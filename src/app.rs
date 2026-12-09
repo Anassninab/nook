@@ -229,6 +229,9 @@ pub struct App {
     pub todo_hy: Ease,
     pub todo_ha: Ease,
     pub dock_hover: Spring,
+    /// Cached page list (recomputed only when the settings that affect it change).
+    pub pages_fp: Cell<u8>,
+    pub pages_cache: RefCell<Vec<PageKind>>,
 }
 
 static mut APP: *mut App = std::ptr::null_mut();
@@ -408,6 +411,8 @@ impl App {
             todo_hy: Ease::new(0.0, 28.0),
             todo_ha: Ease::new(0.0, 22.0),
             dock_hover: Spring::with(0.0, 16.0, 0.76),
+            pages_fp: Cell::new(0),
+            pages_cache: RefCell::new(Vec::new()),
         };
         unsafe {
             let _ = AddClipboardFormatListener(hwnd);
@@ -464,6 +469,16 @@ impl App {
     }
 
     pub fn pages(&self) -> Vec<PageKind> {
+        let fp = (self.settings.ai_enabled as u8)
+            | ((self.settings.widgets_page as u8) << 1)
+            | ((self.settings.water as u8) << 2)
+            | ((self.settings.prayer as u8) << 3);
+        if fp == self.pages_fp.get() {
+            let c = self.pages_cache.borrow();
+            if !c.is_empty() {
+                return c.clone();
+            }
+        }
         let mut v = vec![PageKind::Media];
         if self.settings.ai_enabled {
             v.push(PageKind::Assistant);
@@ -481,6 +496,8 @@ impl App {
         if self.settings.prayer {
             v.push(PageKind::Prayer);
         }
+        self.pages_fp.set(fp);
+        *self.pages_cache.borrow_mut() = v.clone();
         v
     }
 
@@ -1158,7 +1175,7 @@ impl App {
         let glass = self.settings.glass;
         let sh = (p * 0.9).max(if self.toast.is_some() { 0.6 } else { 0.0 });
         if sh > 0.01 {
-            for i in 0..7 {
+            for i in 0..4 {
                 let k = i as f32 * 1.25;
                 let a = 0.07 * (1.0 - k / 9.0) * sh;
                 g.fill_round(l - k * 1.8, yo - 6.0, w + k * 3.6, h + 8.0 + k * 2.2, rb + k * 1.6, Color::rgba(0, 0, 0, a));
@@ -2205,7 +2222,7 @@ pub fn run_loop(_hwnd: HWND) {
                 // spring motion: pace to the compositor so we render exactly once per frame
                 let _ = windows::Win32::Graphics::Dwm::DwmFlush();
             } else {
-                windows::Win32::UI::WindowsAndMessaging::MsgWaitForMultipleObjects(None, false, 12, QS_ALLINPUT);
+                windows::Win32::UI::WindowsAndMessaging::MsgWaitForMultipleObjects(None, false, 16, QS_ALLINPUT);
             }
         }
     }
